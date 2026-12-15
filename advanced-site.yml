@@ -1,0 +1,108 @@
+---
+- name: Advanced Nginx deployment
+  hosts: web1
+  become: true
+  gather_facts: true
+
+  collections:
+    - community.general
+
+  vars:
+    app_name: "Sergey DevOps Website"
+    root_dir: "/var/www/ansible-site"
+    nginx_port: 9091
+
+    required_packages:
+      - nginx
+      - curl
+      - git
+
+  tasks:
+    - name: Display operating system
+      ansible.builtin.debug:
+        msg: "{{ ansible_distribution }} {{ ansible_distribution_version }}"
+
+    - name: Install packages on Debian family
+      ansible.builtin.apt:
+        name: "{{ item }}"
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+      loop: "{{ required_packages }}"
+      when: ansible_os_family == "Debian"
+
+    - name: Install packages on RedHat family
+      ansible.builtin.dnf:
+        name: "{{ item }}"
+        state: present
+      loop: "{{ required_packages }}"
+      when: ansible_os_family == "RedHat"
+
+    - name: Configure website on Debian family
+      when: ansible_os_family == "Debian"
+
+      block:
+        - name: Create website directory
+          ansible.builtin.file:
+            path: "{{ root_dir }}"
+            state: directory
+            owner: www-data
+            group: www-data
+            mode: '0755'
+
+        - name: Deploy HTML page
+          ansible.builtin.template:
+            src: templates/index.html.j2
+            dest: "{{ root_dir }}/index.html"
+            owner: www-data
+            group: www-data
+            mode: '0644'
+
+        - name: Deploy Nginx configuration
+          ansible.builtin.template:
+            src: templates/nginx.conf.j2
+            dest: /etc/nginx/nginx.conf
+            owner: root
+            group: root
+            mode: '0644'
+            backup: true
+            validate: '/usr/sbin/nginx -t -c %s'
+          notify: Reload Nginx
+
+        - name: Ensure Nginx is running
+          ansible.builtin.service:
+            name: nginx
+            state: started
+            enabled: true
+
+        - name: Execute pending handlers
+          ansible.builtin.meta: flush_handlers
+
+        - name: Gather listening ports
+          community.general.listen_ports_facts:
+            command: ss
+
+        - name: Verify Nginx port
+          ansible.builtin.assert:
+            that:
+              - nginx_port | int in (ansible_facts.tcp_listen | map(attribute='port') | list)
+            success_msg: "Port {{ nginx_port }} is listening"
+
+        - name: Verify website HTTP response
+          ansible.builtin.uri:
+            url: "http://127.0.0.1:{{ nginx_port }}"
+            status_code: 200
+            return_content: true
+          register: website_response
+
+        - name: Verify website title
+          ansible.builtin.assert:
+            that:
+              - app_name in website_response.content
+            success_msg: "Website is working correctly"
+
+  handlers:
+    - name: Reload Nginx
+      ansible.builtin.service:
+        name: nginx
+        state: reloaded
