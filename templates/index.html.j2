@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ app_name }}</title>
+    <style>
+        body {
+            margin: 0;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #0f172a;
+            color: #e2e8f0;
+            font-family: Arial, sans-serif;
+        }
+        .card {
+            background: #1e293b;
+            padding: 40px;
+            border-radius: 16px;
+            width: 500px;
+            max-width: 80%;
+            border: 1px solid #334155;
+        }
+        h1 {
+            color: #38bdf8;
+        }
+        .status {
+            color: #4ade80;
+        }
+        p {
+            line-height: 1.6;
+        }
+        hr {
+            border: 0;
+            border-top: 1px solid #334155;
+        }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h1>{{ app_name }}</h1>
+        <p class="status">● Nginx is running</p>
+        <hr>
+        <p>Server: {{ inventory_hostname }}</p>
+        <p>Port: {{ nginx_port }}</p>
+        <p>Root directory: {{ root_dir }}</p>
+        <p>Deployed with Ansible and Jinja2</p>
+    </div>
+</body>
+</html>
